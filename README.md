@@ -13,6 +13,7 @@ reminds the patient, and alerts relatives (push via app, SMS via GSM) on missed 
 | Path | Contents |
 |---|---|
 | `docs/handoff.md` | Original requirements, decisions, open risks |
+| `docs/design_review.md`, `docs/plan.md` | Design check (findings, severity) and step-by-step plan with gates |
 | `docs/schematic_reference.md` | Pin plan and connection notes (current design) |
 | `hardware/hub_board_bom.csv` | Hub BOM |
 | `hardware/gen_netlist.py`, `hardware/hub_board.net` | Netlist generator and its output (**not validated in KiCad**) |
