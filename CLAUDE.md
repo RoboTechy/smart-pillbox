@@ -43,9 +43,11 @@ zero-drift bug, battery protection) and `docs/plan.md` for the step plan.
 
 ## Layout
 `firmware/` PlatformIO ESP32-C3 (Arduino) | `app/` Flutter | `hardware/` BOM, netlist generator |
-`docs/` handoff, schematic reference, review, plan.
+`docs/` handoff, schematic reference, design_review, deep_review (components, 0.01 g analysis, options), plan.
 
 ## Decisions log
+- Budgets must use TAL221-class sensitivity 0.6 mV/V (not 1 mV/V). Prefer event-driven 10 SPS long-window averaging over 80 SPS bursts (see `docs/deep_review.md`).
+- Real tablet weights are needed to pick Tier 1 (single platform) vs Tier 2 (per-slot cell).
 - (none final yet) GSM module: TBD. Backend: TBD. Channel cap: TBD.
 - GPIO8/9/10 (strapping-adjacent) and GPIO18/19 (USB) are avoided in `firmware/src/config.h`.
 
