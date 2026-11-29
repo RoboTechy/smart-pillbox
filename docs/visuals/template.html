@@ -1,0 +1,212 @@
+<title>Dose-Cell Pillbox</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: single reading column; wide figures scroll inside their own frame on phones.
+   Palette: cool grey-blue neutrals, teal accent, and three LED colours that mean state (amber due, green taken, red missed). */
+:root {
+  --bg:#f4f6f9; --surface:#ffffff; --fg:#14202b; --muted:#566678; --line:#d3dbe4;
+  --accent:#0f766e; --due:#c76a00; --ok:#177a3c; --miss:#b42323; --pill:#cfe8e5; --ledoff:#9aa8b6;
+  --btop:#dde5ee; --bleft:#c5d0dc; --bright:#aebbca; --ltop:#f5f8fb; --lleft:#d7e0ea; --lright:#c4cfdb;
+  --screen:#16222d; --screentxt:#cfe9e6; --shadow:#14202b1a; --edge:#14202b55;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151c; --surface:#151e27; --fg:#e6edf3; --muted:#93a4b5; --line:#2a3744;
+  --accent:#2dd4bf; --due:#f59e0b; --ok:#4ade80; --miss:#f87171; --pill:#1d4a47; --ledoff:#556575;
+  --btop:#2a3846; --bleft:#1f2b37; --bright:#17212b; --ltop:#3a4b5c; --lleft:#2d3b49; --lright:#243240;
+  --screen:#0a1117; --screentxt:#9fe9de; --shadow:#0000004d; --edge:#e6edf355; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151c; --surface:#151e27; --fg:#e6edf3; --muted:#93a4b5; --line:#2a3744;
+  --accent:#2dd4bf; --due:#f59e0b; --ok:#4ade80; --miss:#f87171; --pill:#1d4a47; --ledoff:#556575;
+  --btop:#2a3846; --bleft:#1f2b37; --bright:#17212b; --ltop:#3a4b5c; --lleft:#2d3b49; --lright:#243240;
+  --screen:#0a1117; --screentxt:#9fe9de; --shadow:#0000004d; --edge:#e6edf355; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+h1, h2 { font-family: var(--sans); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 40px); }
+h2 { font-size: 24px; }
+h3 { font-size: 17px; margin: 0 0 6px; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--muted); font-size: 18px; }
+section { display: flex; flex-direction: column; gap: 20px; }
+.eyebrow { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; max-width: 72ch; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; }
+ol.steps li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent);
+  display: grid; place-items: center; font: 500 13px var(--mono); }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.frame { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+.frame svg { display: block; width: 100%; min-width: 560px; height: auto; color: var(--fg); }
+.frame.wide svg { min-width: 720px; }
+figcaption { color: var(--muted); font-size: 14px; max-width: 72ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.card ul { margin: 6px 0 0; padding-left: 18px; color: var(--fg); }
+.card li { margin: 4px 0; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.note { border-left: 3px solid var(--due); padding: 4px 0 4px 14px; max-width: 72ch; }
+
+/* svg paint classes (colors only through tokens so both themes work) */
+.svg-t { font: 12.5px var(--sans); fill: currentColor; } .svg-s { font: 11.5px var(--sans); fill: var(--muted); } .svg-b { font-weight: 600; }
+.s-ink { stroke: currentColor; } .s-line { stroke: var(--muted); stroke-width: 1.2; } .f-none { fill: none; }
+.f-surface { fill: var(--surface); } .f-pill { fill: var(--pill); } .f-lid { fill: var(--ltop); } .f-accent { fill: var(--accent); }
+.f-reed { fill: var(--line); } .f-ink { fill: currentColor; } .f-due { fill: var(--due); } .s-due { stroke: var(--due); }
+.n-due { stroke: var(--due); stroke-width: 2.4; } .n-ok { stroke: var(--ok); stroke-width: 2.4; } .n-miss { stroke: var(--miss); stroke-width: 2.4; }
+.f-ok { fill: var(--ok); } .f-miss { fill: var(--miss); } .f-ledoff { fill: var(--ledoff); }
+.f-shadow { fill: var(--shadow); } .f-btop { fill: var(--btop); } .f-bleft { fill: var(--bleft); } .f-bright { fill: var(--bright); }
+.f-ltop { fill: var(--ltop); } .f-lleft { fill: var(--lleft); } .f-lright { fill: var(--lright); } .f-grip { fill: var(--lleft); }
+.f-screen { fill: var(--screen); } .s-edge { stroke: var(--edge); stroke-width: 1; stroke-linejoin: round; } .s-edge-thin { stroke: var(--edge); stroke-width: .7; stroke-linejoin: round; }
+.s-slit { stroke: var(--edge); stroke-width: 2; stroke-linecap: round; }
+.face-t { font: 600 11px var(--mono); fill: var(--muted); letter-spacing: .06em; } .face-d { font: 500 13px var(--mono); fill: var(--screentxt); } .face-d2 { font: 11px var(--sans); fill: var(--screentxt); }
+
+/* try-it grid */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: end; }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.controls input[type=range] { width: min(320px, 100%); accent-color: var(--accent); }
+.controls input[type=number] { width: 72px; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.grid { display: grid; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.grid .h { font: 500 11px var(--mono); color: var(--muted); text-align: center; }
+.grid .rowl { font: 500 11px var(--mono); color: var(--muted); }
+.cell { min-height: 46px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--ltop); cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--fg); }
+.cell:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.led { width: 14px; height: 14px; border-radius: 50%; background: var(--ledoff); }
+.cell[data-s=due] { border-color: var(--due); } .cell[data-s=due] .led { background: var(--due); box-shadow: 0 0 0 4px color-mix(in srgb, var(--due) 25%, transparent); }
+.cell[data-s=ok] { border-color: var(--ok); } .cell[data-s=ok] .led { background: var(--ok); }
+.cell[data-s=miss] { border-color: var(--miss); } .cell[data-s=miss] .led { background: var(--miss); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.stat b { display: block; font: 500 24px var(--mono); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+@media (prefers-reduced-motion: no-preference) { .cell { transition: border-color .15s; } }
+</style>
+
+<main>
+<header style="display:flex;flex-direction:column;gap:12px">
+  <div class="eyebrow">Pillbox concept</div>
+  <h1>One cell per dose</h1>
+  <p class="lead">A weekly organizer that knows which doses were taken. It counts cells, not pills, so it does not need a scale that can weigh a single tablet.</p>
+</header>
+
+<section>
+  <h2>How it works</h2>
+  <p>Each small cell holds the pills for one dose, for example Wednesday evening. A family member or pharmacist fills the whole week at once. The box reports every lid that opens.</p>
+  <ol class="steps">
+    <li><span><b>Fill.</b> The caregiver loads the cells and tells the app how many pills go in each cell.</span></li>
+    <li><span><b>Remind.</b> At dose time the cell's LED turns amber and the buzzer sounds.</span></li>
+    <li><span><b>Open.</b> The patient lifts the lid. A magnet in the lid leaves a reed switch, and the box logs the time.</span></li>
+    <li><span><b>Close.</b> The LED turns green and the app records the dose as taken.</span></li>
+    <li><span><b>Escalate.</b> If no lid opens within the window (30 minutes here), relatives get a push message, then an SMS if WiFi is down.</span></li>
+    <li><span><b>Count.</b> Pills remaining = unopened cells x pills per cell.</span></li>
+  </ol>
+  <figure>
+    <div class="frame">{{FIG_A}}</div>
+    <figcaption>One cell from the side. The lid carries the LED and a magnet. A reed switch in the wall closes when the lid is down. The load cell under the floor is optional and only checks whether the cell is empty.</figcaption>
+  </figure>
+  <figure>
+    <div class="frame">{{FIG_B}}</div>
+    <figcaption>The life of one dose. A missed dose is still in the box, so it stays in the remaining count until someone opens that lid late.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="card"><h3>What it can tell you</h3><ul><li>Which dose was opened and when</li><li>How many doses and pills remain</li><li>Which doses were missed, within minutes</li></ul></div>
+    <div class="card"><h3>What it cannot tell you</h3><ul><li>That the pills were swallowed</li><li>How many pills left an opened cell (only the optional load cell can hint at empty vs. not empty)</li><li>Doses taken outside the box, or as-needed medicines</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>Try the week</h2>
+  <p>Move the clock, then tap a cell to lift its lid. The count updates the way the box would compute it.</p>
+  <div class="sim">
+    <div class="controls">
+      <label for="now">Time now: <b id="nowLabel" style="color:var(--fg)"></b>
+        <input id="now" type="range" min="0" max="27" value="9"></label>
+      <label for="ppc">Pills per cell <input id="ppc" type="number" min="1" max="9" value="2"></label>
+    </div>
+    <div class="grid" id="grid" role="group" aria-label="Weekly dose cells"></div>
+    <div class="legend"><span><i style="background:var(--ledoff)"></i>later</span><span><i style="background:var(--due)"></i>due now</span><span><i style="background:var(--ok)"></i>lid opened (taken)</span><span><i style="background:var(--miss)"></i>missed</span></div>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><b id="sTaken">0</b><span>doses taken</span></div>
+      <div class="stat"><b id="sMiss">0</b><span>missed (pills still inside)</span></div>
+      <div class="stat"><b id="sLeft">0</b><span>cells still closed</span></div>
+      <div class="stat"><b id="sPills">0</b><span>pills remaining</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>The most complete version</h2>
+  <p>This is the full-featured box with cost ignored. It keeps the dose cells and adds weighing, stock bins, a display and a GSM fallback. The weighing parts depend on what tomorrow's pill test shows.</p>
+  <figure>
+    <div class="frame wide">{{FIG_D}}</div>
+    <figcaption>Every cell and bin sits on one daisy chain of shift registers, so the hub needs the same few pins for 28 cells or 8. The hub talks WiFi to the cloud and apps, and uses SMS only when WiFi fails.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="card"><h3>Dose cells x 28</h3><ul><li>Reed switch and LED, as in the basic version</li><li>Load cell and HX711 to check empty vs. not empty (unproven)</li><li>74HC165 per cell to join the chain</li></ul></div>
+    <div class="card"><h3>Stock bins x 4</h3><ul><li>Bulk storage for refills, one per medicine</li><li>Load cell for a coarse supply estimate</li><li>Low-level IR sensor for the low-supply alert</li></ul></div>
+    <div class="card"><h3>Hub</h3><ul><li>ESP32-C3, RTC, IMU, GSM, buzzer, speaker</li><li>Display with a big "I took it" button</li><li>Battery, charger and protection for power cuts</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>What the finished product could look like</h2>
+  <figure>
+    <div class="frame wide">{{FIG_E}}</div>
+    <figcaption>Concept picture only. It is not a render of a built or tested design, and the sizes (about 33 x 20 x 6 cm) are illustrative. Lights show an example Wednesday morning: earlier doses taken, one missed, one due.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Questions that decide the design</h2>
+  <ol class="steps">
+    <li><span><b>Who fills the box?</b> Family or a pharmacist suits this design. If patients pour pills from bottles themselves, the per-medicine box with weighing fits better.</span></li>
+    <li><span><b>How many doses a day?</b> This picture uses four. More rows make the box deeper.</span></li>
+    <li><span><b>Do any medicines need taking as needed?</b> They do not fit a fixed schedule and need their own cell or a separate bin.</span></li>
+    <li><span><b>Do the pills fit?</b> The cells must hold the largest tablet and capsule, up to the biggest dose you need.</span></li>
+    <li><span><b>What did the pill weigh?</b> Tomorrow's test decides whether the optional load cells are worth including.</span></li>
+  </ol>
+</section>
+</main>
+
+<script>
+(function () {
+  var days = ['MON','TUE','WED','THU','FRI','SAT','SUN'], times = ['morn','noon','eve','night'];
+  var names = ['morning','noon','evening','night'], dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  var opened = new Array(28).fill(false);
+  var grid = document.getElementById('grid'), now = document.getElementById('now'), ppc = document.getElementById('ppc');
+  var cells = [];
+  grid.appendChild(document.createElement('div'));
+  days.forEach(function (d) { var h = document.createElement('div'); h.className = 'h'; h.textContent = d; grid.appendChild(h); });
+  for (var r = 0; r < 4; r++) {
+    var l = document.createElement('div'); l.className = 'rowl'; l.textContent = times[r]; grid.appendChild(l);
+    for (var c = 0; c < 7; c++) {
+      (function (i) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'cell';
+        b.innerHTML = '<span class="led"></span>';
+        b.addEventListener('click', function () { opened[i] = !opened[i]; render(); });
+        grid.appendChild(b); cells[i] = b;
+      })(c * 4 + r);
+    }
+  }
+  function render() {
+    var n = +now.value, taken = 0, miss = 0, closed = 0, per = Math.max(1, +ppc.value || 1);
+    for (var i = 0; i < 28; i++) {
+      var s = opened[i] ? 'ok' : (i < n ? 'miss' : (i === n ? 'due' : 'later'));
+      if (s === 'ok') taken++; else { closed++; if (s === 'miss') miss++; }
+      cells[i].dataset.s = s;
+      var label = dayNames[Math.floor(i / 4)] + ' ' + names[i % 4] + ': ' + (s === 'ok' ? 'lid opened' : s === 'miss' ? 'missed' : s === 'due' ? 'due now' : 'later');
+      cells[i].setAttribute('aria-label', label); cells[i].setAttribute('aria-pressed', opened[i] ? 'true' : 'false');
+    }
+    document.getElementById('nowLabel').textContent = dayNames[Math.floor(n / 4)] + ' ' + names[n % 4];
+    document.getElementById('sTaken').textContent = taken; document.getElementById('sMiss').textContent = miss;
+    document.getElementById('sLeft').textContent = closed; document.getElementById('sPills').textContent = closed * per;
+  }
+  now.addEventListener('input', render); ppc.addEventListener('input', render);
+  render();
+})();
+</script>
