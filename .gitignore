@@ -1,0 +1,4 @@
+build/
+.pio/
+.dart_tool/
+*.pyc

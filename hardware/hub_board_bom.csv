@@ -1,0 +1,18 @@
+Ref,Value,Footprint,Qty,Notes
+U1,ESP32-C3-MINI-1,RF_Module:ESP32-C3-MINI-1,1,MCU+WiFi; antenna edge clear
+U2,GSM module (TBD),TBD,1,"Choose after target network known (2G sunset); powered from VBAT"
+U3,DS3231SN,Package_SO:SOIC-16W,1,RTC; BT1 CR1220 backup
+BT1,CR1220,Battery:BatteryHolder_Keystone_3034_1x20mm,1,
+U4,MPU-6050,Package_DFN_QFN:QFN-24-1EP_4x4mm_P0.5mm,1,AD0 high -> addr 0x69
+U5;U6,PCF8574,Package_SO:SOIC-16_3.9x9.9mm_P1.27mm,2,0x20 / 0x21; reed inputs + GSM PWRKEY
+U7;U8,74HC165,Package_SO:SOIC-16_3.9x9.9mm_P1.27mm,2,HX711 DOUT chain (16 channels)
+U9,MCP73831,Package_TO_SOT_SMD:SOT-23-5,1,Li-ion charger
+U10,ME6211C33,Package_TO_SOT_SMD:SOT-23-5,1,3V3 LDO
+BT2,18650 holder,Battery:BatteryHolder_Keystone_1042_1x18650,1,
+BZ1,Piezo buzzer,Buzzer_Beeper:Buzzer_12x9.5RM7.6,1,driven by Q1
+Q1,MMBT3904,Package_TO_SOT_SMD:SOT-23,1,Buzzer driver
+D1;D2,SS14 / Schottky,Diode_SMD:D_SMA,2,Diode-OR 5V / VBAT
+J1,USB-C,Connector_USB:USB_C_Receptacle,1,Power + USB-Serial/JTAG (GPIO18/19)
+J2..J17,JST-PH 5-pin,Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical,16,"Module ports: 3V3,GND,SCK,DOUT,REED (+LED chain on separate 3-pin)"
+C*,0.1uF/10uF/470uF,0402/0603/Polymer,~20,Decoupling; 470uF at GSM
+R*,4.7k/10k,0402,~25,I2C pull-ups; 10k DOUT idle pull-ups

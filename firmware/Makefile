@@ -1,0 +1,3 @@
+.PHONY: test
+test:
+	g++ -std=c++17 -Wall -Wextra -o /tmp/test_counting test/test_counting.cpp && /tmp/test_counting
