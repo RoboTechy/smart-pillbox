@@ -14,7 +14,7 @@ for LED/SCK; that is dropped.)
 | HC165_CLK | 3 | Shift clock |
 | HC165_QH | 1 | Serial out of chain |
 | LED_DATA | 0 | WS2812 chain (use a 74AHCT1G125 or 330R + level check; 3.3 V data on a 5 V LED is marginal) |
-| BUZZER | 10 | Piezo via transistor |
+| BUZZER | 10 | Piezo via transistor. **Conflict:** project rule is to avoid GPIO8/9/10; reassign in Step 6 (the per-module 74HC165 topology frees the PCF8574s/pins) |
 | EN | EN | 10k pull-up to 3V3, 1uF to GND |
 
 GSM_PWRKEY is on PCF8574 #2 pin P7 (saves a GPIO). Reed inputs: PCF8574 #1 P0-P7 = slots 0-7,

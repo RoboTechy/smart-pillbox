@@ -2,6 +2,7 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include "filter.h"
 
 namespace pillbox {
 
@@ -94,12 +95,6 @@ struct Compartment {
     return tabletsPerDay > 0 ? count / tabletsPerDay : 1e9f;
   }
 };
-
-// ---- Raw HX711 24-bit value -> signed ------------------------------------
-inline int32_t hx711Sign24(uint32_t raw) {
-  raw &= 0xFFFFFF;
-  return (raw & 0x800000) ? static_cast<int32_t>(raw | 0xFF000000u) : static_cast<int32_t>(raw);
-}
 
 // ---- Decode the 74HC165-shifted HX711 array ------------------------------
 // bytes[b] = byte read from ONE 74HC165 after clock pulse b (0..23); bit i = channel i of that chip.

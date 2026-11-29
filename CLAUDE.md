@@ -51,6 +51,9 @@ zero-drift bug, battery protection) and `docs/plan.md` for the step plan.
 
 ## Status
 - Step 0 done (repo, folders, this file).
-- Step 1 (one-channel bench firmware): code written, **not yet run on hardware**; go/no-go pending.
+- Step 1 (one-channel bench firmware): code written; pure logic host-tested (`make -C firmware test` passes);
+  **not compiled for ESP32** (toolchain download blocked in the cloud sandbox) and **not run on hardware**.
+  Go/no-go test with real tablets still pending - run `pio run -t upload` locally.
+- Pin conflict to resolve in Step 6: buzzer on GPIO10 in the array draft vs the rule to avoid GPIO8/9/10.
 - Earlier drafts (counting/IMU-gate logic, 74HC165 array read, Flutter skeleton, netlist generator)
   exist but are unverified; array draft lives in `firmware/draft/`.

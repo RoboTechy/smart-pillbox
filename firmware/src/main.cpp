@@ -1,114 +1,85 @@
-// Smart pillbox hub firmware - weight pipeline with IMU gating.
-// UNTESTED ON HARDWARE. Logic in counting.h is unit-tested on host (make -C firmware test).
+// Step 1: one-compartment bench firmware. UNTESTED ON HARDWARE.
+// Serial commands (115200): tare | calibrate <known_weight_g> | read | help
 #include <Arduino.h>
-#include <Wire.h>
-#include <Adafruit_MPU6050.h>
-#include "pins.h"
-#include "counting.h"
+#include <Preferences.h>
+#include "config.h"
+#include "filter.h"
+#include "commands.h"
+#include "hx711.h"
 
 using namespace pillbox;
 
-static Adafruit_MPU6050 imu;
-static StabilityGate gate;
-static Compartment slots[MAX_SLOTS];
-static bool slotPresent[MAX_SLOTS];
+static Hx711 hx(PIN_HX_DOUT, PIN_HX_SCK);
+static Preferences prefs;
+static Calibration cal;
 
-// Latch all HC165 inputs, then shift one byte per chip (2 chips = 16 inputs).
-static uint16_t readHc165() {
-  digitalWrite(PIN_HC165_LOAD, LOW);
-  delayMicroseconds(2);
-  digitalWrite(PIN_HC165_LOAD, HIGH);
-  uint16_t v = 0;
-  for (int i = 0; i < 16; i++) {
-    v = (v << 1) | digitalRead(PIN_HC165_QH);
-    digitalWrite(PIN_HC165_CLK, HIGH);
-    delayMicroseconds(1);
-    digitalWrite(PIN_HC165_CLK, LOW);
-  }
-  return v;  // chain U7.QH -> MCU: first byte out is U7 (slots 0-7, H first), then U8 (slots 8-15).
-}
-
-// Bit of slot i within the 16-bit value from readHc165().
-static inline bool slotBit(uint16_t in, int i) {
-  return i < 8 ? (in >> (8 + i)) & 1 : (in >> (i - 8)) & 1;
-}
-
-// Read one 24-bit sample from every HX711 in lockstep. Returns false on timeout.
-static bool readAllHx711(int32_t out[MAX_SLOTS]) {
-  uint32_t t0 = millis();
-  // Ready when DOUT of all populated channels is low. Unpopulated pins idle high.
-  while (true) {
-    uint16_t in = readHc165();
-    bool allReady = true;
-    for (int i = 0; i < MAX_SLOTS; i++)
-      if (slotPresent[i] && slotBit(in, i)) allReady = false;
-    if (allReady) break;
-    if (millis() - t0 > 200) return false;
-  }
-  uint8_t b0[24], b1[24];
-  noInterrupts();
-  for (int b = 0; b < 25; b++) {
-    digitalWrite(PIN_HX_SCK, HIGH);       // keep high time < 60 us or HX711 powers down
-    delayMicroseconds(1);
-    digitalWrite(PIN_HX_SCK, LOW);
-    delayMicroseconds(1);
-    if (b < 24) {
-      // hold SCK low (data valid) while latching/reading all channels
-      uint16_t in = readHc165();
-      b0[b] = in >> 8; b1[b] = in & 0xFF;
-    }
-  }
-  interrupts();
-  decodeChannels(b0, 8, out);
-  decodeChannels(b1, MAX_SLOTS - 8, out + 8);
+// One burst: BURST_SAMPLES readings, outliers rejected, mean returned.
+static bool readBurst(BurstStats &s) {
+  int32_t v[BURST_SAMPLES];
+  hx.readRaw(v[0], HX_READY_TIMEOUT_MS);   // discard first sample after a gap (stale)
+  for (int i = 0; i < BURST_SAMPLES; i++)
+    if (!hx.readRaw(v[i], HX_READY_TIMEOUT_MS)) { Serial.println("ERR: HX711 timeout (wiring? RATE pin?)"); return false; }
+  s = robustMean(v, BURST_SAMPLES, OUTLIER_K, MIN_SIGMA_COUNTS);
   return true;
 }
 
-// Average N stable samples; abort if the IMU reports instability.
-static bool readStableWeights(float rawAvg[MAX_SLOTS], int n = 10) {
-  double acc[MAX_SLOTS] = {0};
-  for (int s = 0; s < n; s++) {
-    sensors_event_t a, g, t;
-    imu.getEvent(&a, &g, &t);
-    gate.push(a.acceleration.x / 9.80665f, a.acceleration.y / 9.80665f, a.acceleration.z / 9.80665f);
-    int32_t v[MAX_SLOTS];
-    if (!readAllHx711(v)) return false;
-    for (int i = 0; i < MAX_SLOTS; i++) acc[i] += v[i];
-  }
-  if (!gate.stable()) return false;
-  for (int i = 0; i < MAX_SLOTS; i++) rawAvg[i] = acc[i] / n;
-  return true;
+static void loadCal() {
+  prefs.begin(NVS_NAMESPACE, true);
+  cal.offsetCounts = prefs.getFloat("offset", 0.f);
+  cal.countsPerGram = prefs.getFloat("cpg", 0.f);
+  prefs.end();
+}
+static void saveCal() {
+  prefs.begin(NVS_NAMESPACE, false);
+  prefs.putFloat("offset", cal.offsetCounts);
+  prefs.putFloat("cpg", cal.countsPerGram);
+  prefs.end();
 }
 
-// Per-slot calibration: grams = (raw - offset) / scale. Persist in NVS (TODO).
-static float offsetRaw[MAX_SLOTS], scaleRawPerG[MAX_SLOTS];
-static float toGrams(int i, float raw) { return (raw - offsetRaw[i]) / scaleRawPerG[i]; }
+static void doRead() {
+  BurstStats s;
+  if (!readBurst(s)) return;
+  if (!cal.valid()) { Serial.printf("raw %.1f counts (sd %.1f, %d/%d) - not calibrated\n", s.mean, s.sd, s.used, s.total); return; }
+  Serial.printf("%.2f g  (sd %.2f g, %d/%d samples)\n", cal.toGrams(s.mean), s.sd / fabsf(cal.countsPerGram), s.used, s.total);
+}
+
+static void handle(const char *line) {
+  ParsedCmd p = parseCommand(line);
+  BurstStats s;
+  switch (p.cmd) {
+    case Cmd::None: break;
+    case Cmd::Tare:
+      if (readBurst(s)) { cal.offsetCounts = s.mean; saveCal(); Serial.printf("tare ok, offset %.1f counts\n", s.mean); }
+      break;
+    case Cmd::Calibrate:
+      if (readBurst(s)) {
+        float d = s.mean - cal.offsetCounts;
+        if (fabsf(d) < 100.f) { Serial.println("ERR: no load detected; tare empty, then place the known weight"); break; }
+        cal.countsPerGram = d / p.arg; saveCal();
+        Serial.printf("calibrated: %.3f counts/g\n", cal.countsPerGram);
+      }
+      break;
+    case Cmd::Read: doRead(); break;
+    case Cmd::Help: Serial.println("commands: tare | calibrate <known_weight_g> | read"); break;
+    case Cmd::Bad: Serial.println("ERR: unknown/invalid command (try: help)"); break;
+  }
+}
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin(PIN_SDA, PIN_SCL);
-  pinMode(PIN_HX_SCK, OUTPUT); digitalWrite(PIN_HX_SCK, LOW);
-  pinMode(PIN_HC165_LOAD, OUTPUT); digitalWrite(PIN_HC165_LOAD, HIGH);
-  pinMode(PIN_HC165_CLK, OUTPUT);
-  pinMode(PIN_HC165_QH, INPUT);
-  if (!imu.begin(0x69)) Serial.println("MPU6050 not found");   // AD0 high
-  slotPresent[0] = true;                                       // TODO: auto-detect / from config
-  for (int i = 0; i < MAX_SLOTS; i++) { scaleRawPerG[i] = 1000.f; }  // TODO: calibrate
-  // TODO: RTC scheduler, reed switch events (PCF8574), WS2812 LEDs, buzzer, WiFi/MQTT, GSM SMS, OTA.
+  delay(500);
+  hx.begin();
+  loadCal();
+  Serial.println(cal.valid() ? "calibration loaded from NVS" : "not calibrated: run tare, then calibrate <g>");
+  Serial.println("commands: tare | calibrate <known_weight_g> | read");
 }
 
 void loop() {
-  float raw[MAX_SLOTS];
-  if (readStableWeights(raw)) {
-    for (int i = 0; i < MAX_SLOTS; i++) {
-      if (!slotPresent[i]) continue;
-      int d;
-      Event e = slots[i].update(toGrams(i, raw[i]), true, d);
-      if (e == Event::Removed || e == Event::Added)
-        Serial.printf("slot %d: %+d tablets, count=%d\n", i, d, slots[i].count);
-    }
-  } else {
-    // Unstable window: never raise a low-supply alert from this reading.
+  static char buf[48];
+  static int n = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') { buf[n] = 0; if (n) handle(buf); n = 0; }
+    else if (n < int(sizeof(buf)) - 1) buf[n++] = c;
   }
-  delay(500);
 }
